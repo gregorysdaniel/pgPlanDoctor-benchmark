@@ -1,12 +1,14 @@
-# PostgreSQL Benchmark
+# Benchmark do PostgreSQL
 
-Java 17 benchmark for studying six PostgreSQL query optimization heuristics. Each experiment runs the same query before and after a change to indexes or statistics and saves the complete `EXPLAIN (ANALYZE, BUFFERS)` plans.
+Este programa em Java 17 avalia seis heurísticas de otimização de consultas no PostgreSQL. Cada experimento executa a mesma consulta antes e depois de uma mudança em índices ou estatísticas e salva os planos completos de `EXPLAIN (ANALYZE, BUFFERS)`.
 
-The project collects scripts, execution conditions, and results for experimental analysis in an undergraduate thesis. The [selected heuristics](core_heuristics.md) describe the signs to look for in the plans and the recommendations being evaluated.
+O projeto reúne scripts, condições de execução e resultados para a análise experimental de um Trabalho de Conclusão de Curso. O [catálogo de heurísticas](core_heuristics.md) descreve os sinais a investigar nos planos e as recomendações avaliadas.
 
-## Running the benchmark
+## Como executar
 
-Requirements: JDK 17, Maven 3.8+, and Docker Compose. From the project root:
+Instale o JDK 17, o Maven 3.8 ou superior e o Docker Compose. Se houver mais de um JDK instalado, configure `JAVA_HOME` para o JDK 17.
+
+Na raiz do projeto, execute os comandos abaixo.
 
 ```bash
 docker compose up -d --wait
@@ -14,70 +16,68 @@ mvn clean package
 java -jar target/benchmark.jar
 ```
 
-Choose **1 through 6** from the menu to run an experiment, or **0** to exit. The program prepares the data. If several JDKs are installed, set `JAVA_HOME` to JDK 17.
+Escolha uma opção de **1 a 6** para executar um experimento ou **0** para sair. O programa prepara os dados e recria o schema do experimento escolhido. Use um banco dedicado ao benchmark.
 
-To stop the database, run `docker compose stop`.
+Para parar o banco, execute `docker compose stop`.
 
-## Experiments
+## Experimentos
 
-| Option | Heuristic | Dataset | Initial condition | Change |
+| Opção | Heurística | Dados | Condição inicial | Mudança |
 |---|---|---|---|---|
-| 1 | [R01 — cardinality estimates](core_heuristics.md#r01) | One million customers; 100 correlated country and currency pairs | Standard statistics | Add dependency statistics and run `ANALYZE` |
-| 2 | [R02 — selective filter](core_heuristics.md#r02) | One million orders; 100 for the target customer | No customer index | Create an index on `customer_id` |
-| 3 | [R03 — residual filtering](core_heuristics.md#r03) | One million orders; 20,000 for the target customer, of which 20 are pending | Single-column customer index | Add a composite index, keeping the single-column index |
-| 4 | [R04 — function in a filter](core_heuristics.md#r04) | One million customers with unique emails | Regular email index | Add an index on `lower(email)`, keep the regular index, and run `ANALYZE` |
-| 5 | [R05 — sorting with LIMIT](core_heuristics.md#r05) | One million orders with dates and IDs; return the first 10 | No index matching the sort order | Add an index matching the sort order |
-| 6 | [R06 — repeated lookups in a join](core_heuristics.md#r06) | 1,000 customers and 100,000 orders; totals for the first 100 customers | No index on `orders.customer_id` | Add an index on `orders.customer_id` |
+| 1 | [R01 — estimativas de cardinalidade](core_heuristics.md#r01) | Um milhão de clientes e 100 pares correlacionados de país e moeda | Estatísticas padrão | Criar estatísticas de dependência e executar `ANALYZE` |
+| 2 | [R02 — filtro seletivo](core_heuristics.md#r02) | Um milhão de pedidos, dos quais 100 pertencem ao cliente consultado | Sem índice por cliente | Criar um índice em `customer_id` |
+| 3 | [R03 — filtro residual](core_heuristics.md#r03) | Um milhão de pedidos, dos quais 20.000 pertencem ao cliente consultado e 20 desses estão pendentes | Índice apenas em `customer_id` | Adicionar um índice composto em `customer_id` e `status`, mantendo o original |
+| 4 | [R04 — função no filtro](core_heuristics.md#r04) | Um milhão de clientes com e-mails únicos | Índice em `email` | Adicionar um índice em `lower(email)`, manter o original e executar `ANALYZE` |
+| 5 | [R05 — ordenação com LIMIT](core_heuristics.md#r05) | Um milhão de pedidos com datas e identificadores, dos quais a consulta retorna os 10 mais recentes | Sem índice compatível com a ordenação | Adicionar um índice na ordem solicitada |
+| 6 | [R06 — buscas repetidas em uma junção](core_heuristics.md#r06) | 1.000 clientes e 100.000 pedidos, com totais para os 100 primeiros clientes | Sem índice em `orders.customer_id` | Adicionar um índice em `orders.customer_id` |
 
-The data is synthetic and deterministic, with one fixed dataset per heuristic. Each distribution was chosen to expose the issue being studied and favor the proposed change.
+Cada heurística usa um conjunto fixo de dados sintéticos gerados de forma determinística. A distribuição dos dados favorece a mudança proposta e evidencia o problema em estudo.
 
-R03 and R04 keep the original indexes. R05 uses `ORDER BY created_at DESC, id DESC` and `LIMIT 10` in both conditions. R06 calculates a total per customer with `JOIN LATERAL`, without disabling PostgreSQL join methods.
+R05 usa `ORDER BY created_at DESC, id DESC` e `LIMIT 10` nas duas condições. R06 calcula um total por cliente com `JOIN LATERAL` e mantém habilitados os métodos de junção do PostgreSQL.
 
-## Execution protocol
+## Protocolo de execução
 
-Each run follows these steps:
+1. Registrar a hipótese, os parâmetros, os scripts e as configurações do banco.
+2. Recriar o schema do experimento com os dados, índices e estatísticas da condição inicial.
+3. Executar a consulta uma vez para aquecimento e cinco vezes para medição.
+4. Aplicar a mudança e registrar os índices ou as estatísticas resultantes.
+5. Repetir a consulta com os mesmos parâmetros, novamente com um aquecimento e cinco medições.
 
-1. Record the hypothesis, parameters, scripts, and database settings.
-2. Recreate the experiment's schema with the data, indexes, and statistics for the initial condition.
-3. Run the query once for warmup and five times for measurement.
-4. Apply the change and record the resulting indexes or statistics.
-5. Repeat the query with the same parameters, again with one warmup and five measurements.
+Os dados permanecem iguais nas duas condições. As medições excluem a preparação dos dados, a criação de índices e a coleta de estatísticas. Cada experimento recria apenas o próprio schema, de `benchmark_r01` a `benchmark_r06`.
 
-The data stays the same across both conditions. Setup, index creation, and statistics collection are excluded from the measurements. Each experiment recreates only its own schema (`benchmark_r01` through `benchmark_r06`).
+A sessão desativa o paralelismo das consultas e a compilação JIT. As tabelas experimentais têm `autovacuum` e `autoanalyze` desativados. Os scripts executam `ANALYZE` explicitamente. A conexão JDBC usa `prepareThreshold=0`. O programa registra a versão do PostgreSQL e as configurações de paralelismo e JIT junto aos resultados.
 
-Parallelism and JIT are disabled for the session. Experimental tables have autovacuum/autoanalyze disabled, and `ANALYZE` runs explicitly. The JDBC connection uses `prepareThreshold=0`. The PostgreSQL version and the parallelism and JIT settings are recorded with the results.
+O cache permanece entre as condições. A preparação dos dados e a criação de índices também podem aquecê-lo.
 
-The cache is not cleared between conditions. Data preparation and index creation can also warm it.
+## Resultados
 
-## Results
+Cada execução cria um diretório em `results/<experimento>-<data e hora em UTC>/` com seis arquivos.
 
-Each run creates a directory at `results/<experiment>-<UTC timestamp>/` containing:
+- `context.txt` registra a hipótese, os dados, os parâmetros, a versão do banco, as configurações e os índices ou estatísticas de cada condição.
+- `setup.sql`, `query.sql` e `optimization.sql` são cópias dos scripts utilizados.
+- `before.txt` e `after.txt` contêm os planos completos antes e depois da mudança.
 
-- `context.txt`: hypothesis, dataset description, parameters, database version, settings, and indexes or statistics for each condition.
-- `setup.sql`, `query.sql`, and `optimization.sql`: copies of the scripts used.
-- `before.txt` and `after.txt`: complete plans for the initial condition and the condition after the change.
+Cada arquivo de planos contém seis execuções, identificadas como `WARMUP 1` e `MEASUREMENT 1` a `MEASUREMENT 5`. O programa exibe os planos no terminal e os salva em UTF-8. Repetir um experimento cria outro diretório e preserva os resultados anteriores.
 
-Each plan file contains six executions, labeled `WARMUP 1` and `MEASUREMENT 1` through `MEASUREMENT 5`. Plans are printed to the terminal and saved in UTF-8. Repeating an experiment creates another directory, preserving previous results.
+## Análise e limitações
 
-## Analysis and limitations
+A análise dos planos é manual. Compare as linhas estimadas e observadas, os filtros, os métodos de acesso, os tempos de execução e os buffers entre as condições. As cinco medições mostram a variação dos tempos em cada condição.
 
-Plan analysis is manual. Compare estimated and actual rows, filters, access methods, execution times, and buffers across conditions. The five measurements show timing variation within each condition.
+Considere o número de `loops` ao avaliar trabalho repetido. Os tempos dos nós pais incluem o trabalho dos filhos. Somá-los pode contar o mesmo tempo mais de uma vez. Em R06, confira também se houve reaproveitamento por `Memoize` ou `Materialize`.
 
-Account for the number of `loops` when assessing repeated work. Parent node times include work done by their children and should not be added indiscriminately. In R06, also check for reuse through `Memoize` or `Materialize`.
+Um resultado favorável vale para as condições estudadas. Repetir o experimento com os mesmos dados não demonstra que o benefício se estende a outras consultas ou distribuições. O benchmark não mede o custo de manutenção dos índices durante operações de escrita.
 
-Each dataset represents a case favorable to the heuristic. A positive result demonstrates its behavior under these conditions, without guaranteeing a benefit for other queries or distributions. Repeated runs do not replace dataset diversity. The benchmark does not measure index maintenance costs during writes.
+O programa registra os planos mesmo quando a mudança não melhora o desempenho. A avaliação do ganho e a comparação entre heurísticas ficam a cargo de quem analisa os resultados.
 
-The program records plans even when the change does not improve performance. It does not calculate speedups or automatically rank heuristics.
+Consulte as referências no [catálogo de heurísticas](core_heuristics.md) e a documentação do PostgreSQL sobre [EXPLAIN](https://www.postgresql.org/docs/17/sql-explain.html) e [leitura de planos](https://www.postgresql.org/docs/17/using-explain.html).
 
-Technical references are available in the [heuristic catalog](core_heuristics.md) and the PostgreSQL documentation on [EXPLAIN](https://www.postgresql.org/docs/17/sql-explain.html) and [reading plans](https://www.postgresql.org/docs/17/using-explain.html).
+## Configuração da conexão
 
-## Connection settings
+O Compose inicia o PostgreSQL 17 em `localhost:55432`, com o banco `benchmark_experiments`, o usuário `benchmark` e a senha `benchmark_local`. A porta fica acessível apenas pela interface de loopback.
 
-Compose starts PostgreSQL 17 at `localhost:55432`, with database `benchmark_experiments`, user `benchmark`, and password `benchmark_local`. The port is exposed only on the loopback interface.
+O programa Java aceita as seguintes variáveis de ambiente.
 
-The Java program accepts the following environment variables:
-
-| Variable | Default |
+| Variável | Valor padrão |
 |---|---|
 | `BENCHMARK_DB_HOST` | `localhost` |
 | `BENCHMARK_DB_PORT` | `55432` |
@@ -85,7 +85,7 @@ The Java program accepts the following environment variables:
 | `BENCHMARK_DB_PASSWORD` | `benchmark_local` |
 | `BENCHMARK_RESULTS_DIR` | `results` |
 
-The database name is fixed. To customize the Compose port or password, copy `.env.example` to `.env` and edit the values. Export the same variables before starting Java:
+O nome do banco é fixo. Para personalizar a porta ou a senha do Compose, copie `.env.example` para `.env` e edite os valores. Exporte as mesmas variáveis antes de iniciar o programa Java.
 
 ```bash
 set -a
@@ -93,11 +93,13 @@ set -a
 set +a
 ```
 
-Compose reads `.env` automatically. Changing the password in that file does not update an existing database volume.
+O Compose lê `.env` automaticamente. Alterar a senha nesse arquivo não atualiza a senha de um banco em um volume já existente.
 
-## Project structure
+## Estrutura do projeto
 
-- `src/main/java/benchmark/`: menu, JDBC connection, and result handling.
-- `src/main/java/benchmark/experiments/`: experiment classes R01–R06.
-- `src/main/resources/sql/`: setup, query, and optimization scripts for each experiment. Rebuild after editing.
-- [core_heuristics.md](core_heuristics.md): signs, recommendations, limitations, and references for each heuristic.
+- `src/main/java/benchmark/` reúne o menu, a conexão JDBC e a gravação dos resultados.
+- `src/main/java/benchmark/experiments/` contém as classes de R01 a R06.
+- `src/main/resources/sql/` contém os scripts de preparação, consulta e otimização de cada experimento. Refaça o build após editá-los.
+- O [catálogo de heurísticas](core_heuristics.md) apresenta sinais, recomendações, limitações e referências.
+- A [documentação de arquitetura](docs/architecture.md) descreve o fluxo de execução e as decisões que orientam o protocolo.
+- A seção de [tarefas em andamento](docs/tasks/README.md) descreve os registros de tarefas e o isolamento do banco entre worktrees.

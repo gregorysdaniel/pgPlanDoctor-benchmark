@@ -1,75 +1,75 @@
-# Selected heuristics
+# Heurísticas selecionadas
 
-Rules for investigating estimation, access, filtering, sorting, and repeated work in PostgreSQL joins. Each rule connects a sign in the plan to a recommendation, with limitations and references. These signs guide investigation without guaranteeing a performance improvement.
+As seis heurísticas ajudam a investigar estimativas, métodos de acesso, filtros, ordenação e trabalho repetido em junções no PostgreSQL. Cada uma associa um sinal do plano a uma mudança que pode ser avaliada. O ganho de desempenho depende das condições de execução.
 
 <a id="r01"></a>
 
-## R01 — Row estimate mismatch
+## R01 — Divergência na estimativa de linhas
 
-**Sign:** a large difference between estimated and actual rows, compared per execution.
+**Sinal** — Há uma diferença grande entre as quantidades estimada e observada de linhas por execução. Por exemplo, um operador retorna 100 vezes a quantidade estimada.
 
-**Investigate:** refreshing statistics and adding extended statistics for correlated columns. For example, a node returns 100 times more rows than estimated.
+**O que investigar** — Atualizar as estatísticas e criar estatísticas estendidas para colunas correlacionadas.
 
-**Limitations:** better estimates may not change the plan or execution time. Partially consumed nodes, such as some children of `LIMIT`, require separate consideration.
+**Limitações** — Uma estimativa mais precisa pode manter o mesmo plano e tempo de execução. Avalie separadamente operadores cuja saída foi consumida apenas em parte, como alguns filhos de `Limit`.
 
-[Planner statistics](https://www.postgresql.org/docs/17/planner-stats.html)
+[Estatísticas do planejador](https://www.postgresql.org/docs/17/planner-stats.html)
 
 <a id="r02"></a>
 
-## R02 — Broad scan for a selective filter
+## R02 — Leitura ampla com filtro seletivo
 
-**Sign:** a `Seq Scan` with a high proportion of discarded rows and a substantial absolute row count. For example, scanning one million candidates to return 100 rows.
+**Sinal** — Um `Seq Scan` descarta uma quantidade grande de linhas, tanto em números absolutos quanto em proporção. Por exemplo, examina um milhão de linhas para retornar 100.
 
-**Investigate:** an index matching the filter; compare the work needed to access rows, execution time, and buffers.
+**O que investigar** — Avaliar um índice compatível com o filtro. Comparar o trabalho de acesso às linhas, o tempo de execução e os buffers.
 
-**Limitations:** small tables may not benefit. A sequential scan does not prove that an index is missing; check existing indexes. Indexes add storage and write costs.
+**Limitações** — Tabelas pequenas podem se beneficiar de uma leitura sequencial. Confira os índices existentes antes de concluir que falta um índice. Índices ocupam espaço e aumentam o custo das escritas.
 
-[Indexes](https://www.postgresql.org/docs/17/indexes-intro.html)
+[Introdução aos índices](https://www.postgresql.org/docs/17/indexes-intro.html)
 
 <a id="r03"></a>
 
-## R03 — Index access with many rows removed by a residual filter
+## R03 — Muitas linhas descartadas por um filtro residual após acesso por índice
 
-**Sign:** an `Index Scan` with one condition in `Index Cond` and another in `Filter`, discarding many candidates.
+**Sinal** — Um `Index Scan` usa uma condição em `Index Cond` e descarta muitos candidatos por outra condição em `Filter`.
 
-**Investigate:** a composite index matching both conditions, such as customer and status.
+**O que investigar** — Avaliar um índice composto que atenda às duas condições, como cliente e status.
 
-**Limitations:** column order depends on the predicates and existing indexes. A residual filter alone is not enough to justify a change. Composite indexes add storage and maintenance costs.
+**Limitações** — A ordem das colunas depende dos predicados e dos índices existentes. A presença de um filtro residual, por si só, não justifica uma mudança. Índices compostos têm custos de armazenamento e manutenção.
 
-[Multicolumn indexes](https://www.postgresql.org/docs/17/indexes-multicolumn.html)
+[Índices com várias colunas](https://www.postgresql.org/docs/17/indexes-multicolumn.html)
 
 <a id="r04"></a>
 
-## R04 — Expression in a filter with a broad scan
+## R04 — Expressão no filtro de uma leitura ampla
 
-**Sign:** an expression such as `lower(email)` in a filter, with a broad scan and many discarded rows.
+**Sinal** — O filtro usa uma expressão como `lower(email)` em uma leitura ampla que descarta muitas linhas.
 
-**Investigate:** an index matching the expression. A regular email index is not equivalent to an index on `lower(email)`.
+**O que investigar** — Avaliar um índice sobre a expressão usada no filtro. Um índice em `email` e um índice em `lower(email)` armazenam chaves diferentes.
 
-**Limitations:** a function alone does not indicate a problem. Removing it may change query results. Expression indexes add storage, expression evaluation, and maintenance costs.
+**Limitações** — A presença de uma função, por si só, não indica um problema. Removê-la pode mudar o resultado da consulta. Índices sobre expressões têm custos de armazenamento, avaliação da expressão e manutenção.
 
-[Indexes on expressions](https://www.postgresql.org/docs/17/indexes-expressional.html)
+[Índices sobre expressões](https://www.postgresql.org/docs/17/indexes-expressional.html)
 
 <a id="r05"></a>
 
-## R05 — Sorting many rows to return a few
+## R05 — Ordenação de muitas linhas para retornar poucas
 
-**Sign:** a `Limit` above a `Sort`, with an input much larger than the requested limit.
+**Sinal** — Um `Limit` está acima de um `Sort` que recebe muito mais linhas do que o limite solicitado.
 
-**Investigate:** an index matching the sort order and filters, allowing the scan to stop earlier.
+**O que investigar** — Avaliar um índice compatível com a ordenação e os filtros, que permita encerrar a leitura mais cedo.
 
-**Limitations:** the benefit depends on the filters and requested row count. Do not add a `LIMIT` that changes the required result. The index also adds storage and write costs.
+**Limitações** — O benefício depende dos filtros e da quantidade solicitada de linhas. Preserve o resultado esperado da consulta ao avaliar o uso de `LIMIT`. O índice também aumenta o custo de armazenamento e escrita.
 
-[Indexes and ORDER BY](https://www.postgresql.org/docs/17/indexes-ordering.html)
+[Índices e ORDER BY](https://www.postgresql.org/docs/17/indexes-ordering.html)
 
 <a id="r06"></a>
 
-## R06 — Costly repeated access on the inner side of a join
+## R06 — Acessos repetidos e custosos no ramo interno de uma junção
 
-**Sign:** many `loops` on the inner side of a `Nested Loop`, with substantial cumulative work.
+**Sinal** — O ramo interno de um `Nested Loop` apresenta muitos `loops` e trabalho acumulado significativo.
 
-**Investigate:** an index matching the join condition to reduce the cost of each lookup.
+**O que investigar** — Avaliar um índice compatível com a condição de junção para reduzir o custo de cada busca.
 
-**Limitations:** many fast lookups can be efficient. `Memoize` and `Materialize` can reuse results. Check the work actually repeated; do not recommend another algorithm based only on the loop count. New indexes also have maintenance costs.
+**Limitações** — Muitas buscas rápidas podem ser eficientes. `Memoize` e `Materialize` podem reaproveitar resultados. Confira o trabalho efetivamente repetido antes de recomendar outro algoritmo de junção. Novos índices também têm custo de manutenção.
 
-[Joins and execution metrics](https://www.postgresql.org/docs/17/using-explain.html)
+[Junções e métricas de execução](https://www.postgresql.org/docs/17/using-explain.html)

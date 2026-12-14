@@ -1,4 +1,4 @@
--- Reset the schema so the run does not depend on previous experiments.
+-- Recria o schema para manter a execução independente dos experimentos anteriores.
 DROP SCHEMA IF EXISTS benchmark_r05 CASCADE;
 
 CREATE SCHEMA benchmark_r05;
@@ -10,8 +10,8 @@ CREATE TABLE benchmark_r05.orders (
     amount numeric(12, 2) NOT NULL
 ) WITH (autovacuum_enabled = false);
 
--- Create one million orders with increasing, deterministic dates.
--- No initial index matches ORDER BY created_at DESC, id DESC.
+-- As datas de um milhão de pedidos seguem uma sequência crescente e determinística.
+-- Nenhum índice inicial atende a ORDER BY created_at DESC, id DESC.
 INSERT INTO benchmark_r05.orders (id, customer_id, created_at, amount)
 SELECT n,
        1 + (n % 10000)::integer,
@@ -19,5 +19,5 @@ SELECT n,
        ((n % 100000) + 1)::numeric / 100
 FROM generate_series(1, 1000000) AS series(n);
 
--- Collect statistics explicitly because autovacuum is disabled.
+-- A coleta de estatísticas é explícita porque o autovacuum está desativado.
 ANALYZE benchmark_r05.orders;

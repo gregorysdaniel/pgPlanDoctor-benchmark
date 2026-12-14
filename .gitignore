@@ -1,23 +1,23 @@
-# Build output and local results
+# Arquivos de build e resultados locais
 /target/
 /results/
 /resultados/
 *.class
 *.log
 
-# Local configuration; keep the example in the repository
+# Configuração local com o exemplo versionado
 .env
 .env.*
 !.env.example
 
-# IDE settings
+# Configurações da IDE
 .idea/
 .vscode/
 *.iml
 *.iws
 *.ipr
 
-# Editor and operating system temporary files
+# Arquivos temporários do editor e do sistema operacional
 *.swp
 *.swo
 *~

@@ -1,4 +1,4 @@
--- Reset the schema so the run does not depend on previous experiments.
+-- Recria o schema para manter a execução independente dos experimentos anteriores.
 DROP SCHEMA IF EXISTS benchmark_r02 CASCADE;
 
 CREATE SCHEMA benchmark_r02;
@@ -11,9 +11,9 @@ CREATE TABLE benchmark_r02.orders (
     amount numeric(12, 2) NOT NULL
 ) WITH (autovacuum_enabled = false);
 
--- Create one million orders with a deterministic distribution:
--- customer 1 has only 100 orders, customer 2 has 500,000,
--- and the remaining orders are distributed among other customers.
+-- A distribuição de um milhão de pedidos é determinística.
+-- O cliente 1 tem apenas 100 pedidos e o cliente 2 tem 500.000.
+-- Os demais pedidos são distribuídos entre os outros clientes.
 INSERT INTO benchmark_r02.orders (id, customer_id, status, created_at, amount)
 SELECT n,
        CASE WHEN n <= 100 THEN 1
@@ -24,5 +24,5 @@ SELECT n,
        ((n % 100000) + 1)::numeric / 100
 FROM generate_series(1, 1000000) AS series(n);
 
--- Collect statistics explicitly because autovacuum is disabled.
+-- A coleta de estatísticas é explícita porque o autovacuum está desativado.
 ANALYZE benchmark_r02.orders;

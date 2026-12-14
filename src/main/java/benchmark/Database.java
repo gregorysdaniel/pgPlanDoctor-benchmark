@@ -13,7 +13,7 @@ public class Database {
         properties.setProperty("user", config.user());
         properties.setProperty("password", config.password());
 
-        // Prevents an automatic switch to a generic prepared plan between repetitions.
+        // Evita a troca automática para um plano genérico entre repetições.
         properties.setProperty("prepareThreshold", "0");
 
         return DriverManager.getConnection(config.jdbcUrl(), properties);
@@ -26,7 +26,7 @@ public class Database {
         }
     }
 
-    // Formatting for the run context; EXPLAIN plans are saved separately.
+    // Os dados formatados aqui compõem o contexto. Os planos de EXPLAIN são salvos separadamente.
     public static String queryText(Connection connection, String sql) throws SQLException {
         StringBuilder text = new StringBuilder();
         try (Statement statement = connection.createStatement(); var rows = statement.executeQuery(sql)) {
