@@ -19,7 +19,7 @@ public class R04Experiment {
     }
 
     public void run(DatasetService.Scenario scenario) throws Exception {
-        final Results results = new Results(config.results(), "r04-scenario-" + scenario.number());
+        final Results results = new Results(config.results(), "r04", scenario.number());
         System.out.println("Results for this run: " + results.directory());
 
         results.record("experiment", "R04 — function in a filter");
