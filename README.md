@@ -1,6 +1,6 @@
 # Benchmark do PostgreSQL
 
-Este programa em Java 17 avalia seis heurísticas de otimização de consultas no PostgreSQL. Cada experimento executa a mesma consulta antes e depois de uma mudança em índices ou estatísticas e salva os planos completos de `EXPLAIN (ANALYZE, BUFFERS)`.
+Este programa em Java 17 avalia seis heurísticas de otimização de consultas no PostgreSQL. Cada experimento executa a mesma consulta antes e depois de uma mudança em índices ou estatísticas e salva os planos completos de `EXPLAIN (ANALYZE, BUFFERS)` em texto e em JSON.
 
 O projeto reúne scripts, condições de execução e resultados para a análise experimental de um Trabalho de Conclusão de Curso. O [catálogo de heurísticas](core_heuristics.md) descreve os sinais a investigar nos planos e as recomendações avaliadas.
 
@@ -54,9 +54,9 @@ As variações avaliam a dependência entre colunas (R01), a seletividade e a as
 
 1. Registrar a hipótese, o cenário, os parâmetros, os scripts e as configurações do banco.
 2. Recriar o schema do experimento com os dados, índices e estatísticas da condição inicial.
-3. Executar a consulta uma vez para aquecimento e cinco vezes para medição.
+3. Executar a consulta uma vez para aquecimento e cinco vezes para medição. Em seguida, executá-la mais uma vez, fora das medições, para obter o plano em JSON.
 4. Aplicar a mudança e registrar os índices ou as estatísticas resultantes.
-5. Repetir a consulta com os mesmos parâmetros, novamente com um aquecimento e cinco medições.
+5. Repetir a consulta com os mesmos parâmetros, novamente com um aquecimento, cinco medições e a execução em JSON.
 
 Os dados permanecem iguais nas duas condições. As medições excluem a preparação dos dados, a criação de índices e a coleta de estatísticas. Cada experimento recria apenas o próprio schema, de `benchmark_r01` a `benchmark_r06`.
 
@@ -66,17 +66,35 @@ O cache permanece entre as condições. A preparação dos dados e a criação d
 
 ## Resultados
 
-Cada cenário executado cria um diretório em `results/<experimento>-scenario-<número>-<data e hora em UTC>/` com seis arquivos.
+Os resultados são agrupados por experimento e cenário. Cada execução cria um diretório em `results/<experimento>/scenario-<número>/<data>_<hora>/` com oito arquivos. Os nomes seguem a ordem cronológica. A data e a hora usam o fuso da máquina, e o `context.txt` registra o início exato em UTC.
+
+```text
+results/
+└── r02/
+    └── scenario-1/
+        └── 2026-12-23_15h19m12s/
+            ├── context.txt
+            ├── setup.sql
+            ├── query.sql
+            ├── optimization.sql
+            ├── before.txt
+            ├── before.json
+            ├── after.txt
+            └── after.json
+```
 
 - `context.txt` registra a hipótese, o cenário, os parâmetros de geração e de consulta, a versão do banco, as configurações e os índices ou estatísticas de cada condição.
 - `setup.sql`, `query.sql` e `optimization.sql` são cópias dos scripts utilizados, com os parâmetros de geração já substituídos no `setup.sql`.
 - `before.txt` e `after.txt` contêm os planos completos antes e depois da mudança.
+- `before.json` e `after.json` contêm um plano completo por condição, na saída original de `EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)`.
 
-Cada arquivo de planos contém seis execuções, identificadas como `WARMUP 1` e `MEASUREMENT 1` a `MEASUREMENT 5`. O programa exibe os planos no terminal e os salva em UTF-8. Repetir um experimento cria outro diretório e preserva os resultados anteriores.
+Cada arquivo de planos em texto contém seis execuções, identificadas como `WARMUP 1` e `MEASUREMENT 1` a `MEASUREMENT 5`. O programa exibe os planos no terminal e os salva em UTF-8. No caso do JSON, o terminal mostra apenas o nome do arquivo. Repetir um experimento cria outro diretório e preserva os resultados anteriores.
 
 ## Análise e limitações
 
 A análise dos planos é manual. Compare as linhas estimadas e observadas, os filtros, os métodos de acesso, os tempos de execução e os buffers entre as condições. As cinco medições mostram a variação dos tempos em cada condição.
+
+O plano em JSON vem de uma execução própria, e seus tempos diferem dos registrados em texto. Use-o para examinar a estrutura do plano ou processá-lo em outras ferramentas. Compare os tempos entre as condições pelas cinco medições.
 
 Considere o número de `loops` ao avaliar trabalho repetido. Os tempos dos nós pais incluem o trabalho dos filhos. Somá-los pode contar o mesmo tempo mais de uma vez. Em R06, confira também se houve reaproveitamento por `Memoize` ou `Materialize`.
 

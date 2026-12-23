@@ -7,21 +7,23 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
 import java.time.Instant;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 public class Results {
     private final Path directory;
 
-    public Results(Path root, String experiment) throws IOException {
-        Files.createDirectories(root);
+    public Results(Path root, String experiment, int scenario) throws IOException {
+        final Path scenarioDirectory = Files.createDirectories(
+                root.resolve(experiment).resolve("scenario-" + scenario));
 
-        final String timestamp = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss-SSS")
-                .withZone(ZoneOffset.UTC)
-                .format(Instant.now());
-        directory = Files.createDirectory(root.resolve(experiment + "-" + timestamp));
+        final Instant startedAt = Instant.now();
+        final String localTime = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH'h'mm'm'ss's'")
+                .withZone(ZoneId.systemDefault())
+                .format(startedAt);
+        directory = Files.createDirectory(scenarioDirectory.resolve(localTime));
 
-        record("started_at_utc", Instant.now().toString());
+        record("started_at_utc", startedAt.toString());
     }
 
     public Path directory() { return directory.toAbsolutePath(); }

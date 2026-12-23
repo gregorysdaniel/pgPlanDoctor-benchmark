@@ -8,8 +8,8 @@ Uma mudança pode melhorar a estimativa de linhas e manter o tempo de execução
 
 ## Decisão
 
-Guardar os planos completos em texto, os três scripts SQL executados e o contexto de execução em um novo diretório identificado pelo experimento, número do cenário, data e hora. Manter a hipótese separada das observações.
+Guardar os planos completos em texto, um plano em JSON por condição, os três scripts SQL executados e o contexto de execução em um novo diretório identificado por data e hora, dentro de `<experimento>/scenario-<número>/`. Manter a hipótese separada das observações.
 
 ## Consequências
 
-Cada execução preserva os scripts usados mesmo após mudanças nos arquivos originais. A análise manual permite investigar planos inesperados e variações de tempo. Como o Git ignora os diretórios de resultados locais, o acesso às evidências em outra máquina exige uma transferência separada.
+Os arquivos separados mantêm o texto legível e o JSON válido para uso em ferramentas. Cada execução preserva os scripts usados mesmo após mudanças nos arquivos originais. A análise manual permite investigar planos inesperados e variações de tempo. Como o Git ignora os diretórios de resultados locais, o acesso às evidências em outra máquina exige uma transferência separada.

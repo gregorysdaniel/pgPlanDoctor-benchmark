@@ -17,7 +17,7 @@ public class R05Experiment {
     }
 
     public void run(DatasetService.Scenario scenario) throws Exception {
-        final Results results = new Results(config.results(), "r05-scenario-" + scenario.number());
+        final Results results = new Results(config.results(), "r05", scenario.number());
         System.out.println("Results for this run: " + results.directory());
 
         results.record("experiment", "R05 — sorting with LIMIT");

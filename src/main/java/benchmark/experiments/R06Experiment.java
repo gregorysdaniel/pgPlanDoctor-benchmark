@@ -19,7 +19,7 @@ public class R06Experiment {
     }
 
     public void run(DatasetService.Scenario scenario) throws Exception {
-        final Results results = new Results(config.results(), "r06-scenario-" + scenario.number());
+        final Results results = new Results(config.results(), "r06", scenario.number());
         System.out.println("Results for this run: " + results.directory());
 
         results.record("experiment", "R06 — repeated access on the inner side of a join");

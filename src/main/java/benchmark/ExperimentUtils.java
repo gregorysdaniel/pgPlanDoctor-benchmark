@@ -5,10 +5,14 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
+import java.sql.SQLException;
 
 public class ExperimentUtils {
     private static final int WARMUPS = 1;
     private static final int MEASUREMENTS = 5;
+
+    private static final String TEXT_EXPLAIN = "EXPLAIN (ANALYZE, BUFFERS)";
+    private static final String JSON_EXPLAIN = "EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON)";
 
     private static final String SESSION_SQL = """
             SET max_parallel_workers_per_gather = 0;
@@ -16,7 +20,8 @@ public class ExperimentUtils {
             """;
 
     public static String protocol() {
-        return WARMUPS + " warmup and " + MEASUREMENTS + " measurements per condition";
+        return WARMUPS + " warmup and " + MEASUREMENTS + " measurements per condition,"
+                + " followed by 1 separate execution for the JSON plan (not a measurement)";
     }
 
     public static void configureSession(Connection connection) throws Exception {
@@ -54,9 +59,7 @@ public class ExperimentUtils {
     ) throws Exception {
         try (BufferedWriter writer = results.openFile(file);
              PreparedStatement statement = connection.prepareStatement(query)) {
-            for (int index = 0; index < parameters.length; index++) {
-                statement.setObject(index + 1, parameters[index]);
-            }
+            bindParameters(statement, parameters);
 
             for (int run = 1; run <= WARMUPS + MEASUREMENTS; run++) {
                 final String label = run <= WARMUPS
@@ -70,6 +73,37 @@ public class ExperimentUtils {
 
                 printAndSave(writer, "");
             }
+        }
+
+        // Executado após as medições para não interferir nelas.
+        saveJsonPlan(connection, query, file, results, parameters);
+    }
+
+    private static void saveJsonPlan(
+            Connection connection,
+            String query,
+            String file,
+            Results results,
+            Object... parameters
+    ) throws Exception {
+        if (!query.startsWith(TEXT_EXPLAIN)) {
+            throw new IllegalArgumentException("Query must start with " + TEXT_EXPLAIN);
+        }
+        final String jsonQuery = JSON_EXPLAIN + query.substring(TEXT_EXPLAIN.length());
+
+        try (PreparedStatement statement = connection.prepareStatement(jsonQuery)) {
+            bindParameters(statement, parameters);
+            try (var rows = statement.executeQuery()) {
+                if (!rows.next()) throw new IllegalStateException("EXPLAIN returned no JSON plan");
+                results.save(file + ".json", rows.getString(1) + "\n");
+            }
+        }
+        System.out.println("JSON plan saved to: " + file + ".json");
+    }
+
+    private static void bindParameters(PreparedStatement statement, Object... parameters) throws SQLException {
+        for (int index = 0; index < parameters.length; index++) {
+            statement.setObject(index + 1, parameters[index]);
         }
     }
 
