@@ -2,6 +2,7 @@ package benchmark.experiments;
 
 import benchmark.Config;
 import benchmark.Database;
+import benchmark.DatasetService;
 import benchmark.ExperimentUtils;
 import benchmark.Results;
 
@@ -17,18 +18,17 @@ public class R02Experiment {
         this.config = config;
     }
 
-    public void run() throws Exception {
-        final Results results = new Results(config.results(), "r02");
+    public void run(DatasetService.Scenario scenario) throws Exception {
+        final Results results = new Results(config.results(), "r02-scenario-" + scenario.number());
 
         System.out.println("Results for this run: " + results.directory());
 
         results.record("experiment", "R02 — selective filter");
-        results.record("hypothesis", "An index on customer_id may reduce read work for the rare customer.");
-        results.record("dataset", "1,000,000 orders; customer 1: 100; customer 2: 500,000");
+        results.record("hypothesis", "An index on customer_id may reduce read work for the queried customer.");
         results.record("parameter", "customer_id = " + CUSTOMER);
         results.record("protocol", ExperimentUtils.protocol());
 
-        final String setup = getResource("setup.sql");
+        final String setup = DatasetService.prepareSetup("r02", scenario, results);
         final String query = getResource("query.sql");
         final String optimization = getResource("optimization.sql");
         results.save("setup.sql", setup);

@@ -8,7 +8,7 @@ Uma mudança pode melhorar a estimativa de linhas e manter o tempo de execução
 
 ## Decisão
 
-Guardar os planos completos em texto, os três scripts SQL e o contexto de execução em um novo diretório identificado por data e hora. Manter a hipótese separada das observações.
+Guardar os planos completos em texto, os três scripts SQL executados e o contexto de execução em um novo diretório identificado pelo experimento, número do cenário, data e hora. Manter a hipótese separada das observações.
 
 ## Consequências
 

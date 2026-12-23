@@ -11,13 +11,12 @@ CREATE TABLE benchmark_r03.orders (
     amount numeric(12, 2) NOT NULL
 ) WITH (autovacuum_enabled = false);
 
--- O cliente 1 tem 20.000 pedidos, dos quais apenas 20 estão pendentes.
+-- O cliente 1 tem 20.000 pedidos. O cenário define quantos estão pendentes.
 -- Os demais pedidos ficam em blocos de 98, em ordem crescente de cliente.
--- Essa organização favorece um Index Scan por cliente com filtro residual em status.
 INSERT INTO benchmark_r03.orders (id, customer_id, status, created_at, amount)
 SELECT n,
        CASE WHEN n <= 20000 THEN 1 ELSE 2 + ((n - 20001) / 98)::integer END,
-       CASE WHEN n <= 20 THEN 'pending' ELSE 'completed' END,
+       CASE WHEN n <= ${pending_rows} THEN 'pending' ELSE 'completed' END,
        timestamp '2024-01-01 00:00:00' + n * interval '1 second',
        ((n % 100000) + 1)::numeric / 100
 FROM generate_series(1, 1000000) AS series(n);

@@ -2,6 +2,7 @@ package benchmark.experiments;
 
 import benchmark.Config;
 import benchmark.Database;
+import benchmark.DatasetService;
 import benchmark.ExperimentUtils;
 import benchmark.Results;
 
@@ -18,17 +19,16 @@ public class R01Experiment {
         this.config = config;
     }
 
-    public void run() throws Exception {
-        final Results results = new Results(config.results(), "r01");
+    public void run(DatasetService.Scenario scenario) throws Exception {
+        final Results results = new Results(config.results(), "r01-scenario-" + scenario.number());
         System.out.println("Results for this run: " + results.directory());
 
         results.record("experiment", "R01 — row estimate mismatch");
         results.record("hypothesis", "Extended statistics may improve estimates for correlated columns.");
-        results.record("dataset", "1,000,000 customers; 100 correlated country and currency pairs");
         results.record("parameters", "country_id = " + COUNTRY + "; currency_id = " + CURRENCY);
         results.record("protocol", ExperimentUtils.protocol());
 
-        final String setup = getResource("setup.sql");
+        final String setup = DatasetService.prepareSetup("r01", scenario, results);
         final String query = getResource("query.sql");
         final String optimization = getResource("optimization.sql");
         results.save("setup.sql", setup);

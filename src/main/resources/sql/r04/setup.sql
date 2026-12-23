@@ -9,11 +9,11 @@ CREATE TABLE benchmark_r04.customers (
     email text NOT NULL
 ) WITH (autovacuum_enabled = false);
 
--- Os nomes e e-mails de um milhão de clientes são únicos e determinísticos.
+-- Os primeiros matching_emails clientes compartilham o endereço consultado.
 INSERT INTO benchmark_r04.customers (id, name, email)
 SELECT n,
        'Customer ' || n,
-       'user' || n || '@example.com'
+       'user' || CASE WHEN n <= ${matching_emails} THEN 1 ELSE n END || '@example.com'
 FROM generate_series(1, 1000000) AS series(n);
 
 -- O índice em email não atende diretamente ao filtro em lower(email).

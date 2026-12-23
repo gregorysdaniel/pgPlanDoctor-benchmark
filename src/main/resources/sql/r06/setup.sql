@@ -14,17 +14,22 @@ CREATE TABLE benchmark_r06.orders (
     amount numeric(12, 2) NOT NULL
 ) WITH (autovacuum_enabled = false);
 
--- Os 100.000 pedidos são distribuídos igualmente entre 1.000 clientes.
--- A consulta soma os valores dos pedidos dos 100 primeiros clientes.
+-- Cada bloco de 1.000 pedidos destina target_slots pedidos aos clientes de 1 a 100.
+-- O deslocamento por bloco equilibra a distribuição dos pedidos entre os clientes de cada grupo.
 INSERT INTO benchmark_r06.customers (id, name)
 SELECT n, 'Customer ' || n
 FROM generate_series(1, 1000) AS series(n);
 
 INSERT INTO benchmark_r06.orders (id, customer_id, amount)
 SELECT n,
-       1 + ((n - 1) % 1000)::integer,
+       CASE WHEN slot < ${target_slots}
+            THEN 1 + ((block * ${target_slots} + slot) % 100)::integer
+            ELSE 101 + ((block * (1000 - ${target_slots}) + slot - ${target_slots}) % 900)::integer END,
        ((n % 100000) + 1)::numeric / 100
-FROM generate_series(1, 100000) AS series(n);
+FROM (
+    SELECT n, (n - 1) / 1000 AS block, (n - 1) % 1000 AS slot
+    FROM generate_series(1, 100000) AS series(n)
+) AS orders;
 
 -- Sem índice em customer_id, espera-se que cada busca interna percorra todos os pedidos.
 ANALYZE benchmark_r06.customers;

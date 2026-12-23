@@ -2,6 +2,7 @@ package benchmark.experiments;
 
 import benchmark.Config;
 import benchmark.Database;
+import benchmark.DatasetService;
 import benchmark.ExperimentUtils;
 import benchmark.Results;
 
@@ -17,17 +18,16 @@ public class R06Experiment {
         this.config = config;
     }
 
-    public void run() throws Exception {
-        final Results results = new Results(config.results(), "r06");
+    public void run(DatasetService.Scenario scenario) throws Exception {
+        final Results results = new Results(config.results(), "r06-scenario-" + scenario.number());
         System.out.println("Results for this run: " + results.directory());
 
         results.record("experiment", "R06 — repeated access on the inner side of a join");
         results.record("hypothesis", "An index matching the join condition may reduce the work of each inner lookup.");
-        results.record("dataset", "1,000 customers; 100,000 orders; 100 customers queried");
         results.record("parameter", "customer.id <= " + MAX_CUSTOMER);
         results.record("protocol", ExperimentUtils.protocol());
 
-        final String setup = getResource("setup.sql");
+        final String setup = DatasetService.prepareSetup("r06", scenario, results);
         final String query = getResource("query.sql");
         final String optimization = getResource("optimization.sql");
         results.save("setup.sql", setup);

@@ -8,6 +8,8 @@ import benchmark.experiments.R05Experiment;
 import benchmark.experiments.R06Experiment;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
+import java.util.Locale;
 import java.util.Scanner;
 
 public class Main {
@@ -27,35 +29,53 @@ public class Main {
                 System.out.print("> ");
                 if (!input.hasNextLine()) return;
                 String option = input.nextLine().trim();
+                if (option.equals("0")) return;
+                if (!option.matches("[1-6]")) {
+                    System.out.println("Invalid option.");
+                    continue;
+                }
+
+                DatasetService.Scenario scenario = selectScenario(input, "r0" + option);
+                if (scenario == null) continue;
+                System.out.println("\nRunning scenario " + scenario.number() + ": " + scenario.description());
+
                 switch (option) {
-                    case "0" -> { return; }
-                    case "1" -> {
-                        System.out.println("Dataset: 1,000,000 customers with correlated country and currency values.");
-                        new R01Experiment(config).run();
-                    }
-                    case "2" -> {
-                        System.out.println("Dataset: 1,000,000 orders; target customer with 100 matches.");
-                        new R02Experiment(config).run();
-                    }
-                    case "3" -> {
-                        System.out.println("Dataset: 1,000,000 orders; 20,000 for the target customer, of which 20 are pending.");
-                        new R03Experiment(config).run();
-                    }
-                    case "4" -> {
-                        System.out.println("Dataset: 1,000,000 customers with unique emails.");
-                        new R04Experiment(config).run();
-                    }
-                    case "5" -> {
-                        System.out.println("Dataset: 1,000,000 orders; the query returns the 10 most recent.");
-                        new R05Experiment(config).run();
-                    }
-                    case "6" -> {
-                        System.out.println("Dataset: 1,000 customers and 100,000 orders; 100 totals calculated.");
-                        new R06Experiment(config).run();
-                    }
-                    default -> System.out.println("Invalid option.");
+                    case "1" -> new R01Experiment(config).run(scenario);
+                    case "2" -> new R02Experiment(config).run(scenario);
+                    case "3" -> new R03Experiment(config).run(scenario);
+                    case "4" -> new R04Experiment(config).run(scenario);
+                    case "5" -> new R05Experiment(config).run(scenario);
+                    case "6" -> new R06Experiment(config).run(scenario);
                 }
             }
+        }
+    }
+
+    private static DatasetService.Scenario selectScenario(Scanner input, String experiment) {
+        List<DatasetService.Scenario> scenarios = DatasetService.scenarios(experiment);
+        while (true) {
+            System.out.println("\nSelect a dataset scenario for " + experiment.toUpperCase(Locale.ROOT) + ":");
+            for (DatasetService.Scenario scenario : scenarios) {
+                System.out.println(scenario.number() + ". " + scenario.description());
+            }
+            System.out.println("0. Back");
+            System.out.print("> ");
+            if (!input.hasNextLine()) return null;
+
+            int option;
+            try {
+                option = Integer.parseInt(input.nextLine().trim());
+            } catch (NumberFormatException ex) {
+                System.out.println("Invalid option.");
+                continue;
+            }
+            if (option == 0) return null;
+            if (option < 0 || option > scenarios.size()) {
+                System.out.println("Invalid option.");
+                continue;
+            }
+
+            return scenarios.get(option - 1);
         }
     }
 }
