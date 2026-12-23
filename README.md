@@ -16,28 +16,43 @@ mvn clean package
 java -jar target/benchmark.jar
 ```
 
-Escolha uma opção de **1 a 6** para executar um experimento ou **0** para sair. O programa prepara os dados e recria o schema do experimento escolhido. Use um banco dedicado ao benchmark.
+Escolha uma opção de **1 a 6** para selecionar um experimento ou **0** para sair. Em seguida, selecione uma das três opções de cenário para executar ou **0** para voltar. O programa prepara os dados e recria o schema a cada cenário. Use um banco dedicado ao benchmark.
 
 Para parar o banco, execute `docker compose stop`.
 
 ## Experimentos
 
-| Opção | Heurística | Dados | Condição inicial | Mudança |
+| Opção | Heurística | Volume de dados | Condição inicial | Mudança |
 |---|---|---|---|---|
-| 1 | [R01 — estimativas de cardinalidade](core_heuristics.md#r01) | Um milhão de clientes e 100 pares correlacionados de país e moeda | Estatísticas padrão | Criar estatísticas de dependência e executar `ANALYZE` |
-| 2 | [R02 — filtro seletivo](core_heuristics.md#r02) | Um milhão de pedidos, dos quais 100 pertencem ao cliente consultado | Sem índice por cliente | Criar um índice em `customer_id` |
-| 3 | [R03 — filtro residual](core_heuristics.md#r03) | Um milhão de pedidos, dos quais 20.000 pertencem ao cliente consultado e 20 desses estão pendentes | Índice apenas em `customer_id` | Adicionar um índice composto em `customer_id` e `status`, mantendo o original |
-| 4 | [R04 — função no filtro](core_heuristics.md#r04) | Um milhão de clientes com e-mails únicos | Índice em `email` | Adicionar um índice em `lower(email)`, manter o original e executar `ANALYZE` |
-| 5 | [R05 — ordenação com LIMIT](core_heuristics.md#r05) | Um milhão de pedidos com datas e identificadores, dos quais a consulta retorna os 10 mais recentes | Sem índice compatível com a ordenação | Adicionar um índice na ordem solicitada |
-| 6 | [R06 — buscas repetidas em uma junção](core_heuristics.md#r06) | 1.000 clientes e 100.000 pedidos, com totais para os 100 primeiros clientes | Sem índice em `orders.customer_id` | Adicionar um índice em `orders.customer_id` |
+| 1 | [R01 — estimativas de cardinalidade](core_heuristics.md#r01) | Um milhão de clientes | Estatísticas padrão | Criar estatísticas de dependência e executar `ANALYZE` |
+| 2 | [R02 — filtro seletivo](core_heuristics.md#r02) | Um milhão de pedidos | Sem índice por cliente | Criar um índice em `customer_id` |
+| 3 | [R03 — filtro residual](core_heuristics.md#r03) | Um milhão de pedidos | Índice apenas em `customer_id` | Adicionar um índice composto em `customer_id` e `status`, mantendo o original |
+| 4 | [R04 — função no filtro](core_heuristics.md#r04) | Um milhão de clientes | Índice em `email` | Adicionar um índice em `lower(email)`, manter o original e executar `ANALYZE` |
+| 5 | [R05 — ordenação com LIMIT](core_heuristics.md#r05) | Um milhão de pedidos | Sem índice compatível com a ordenação | Adicionar um índice na ordem solicitada |
+| 6 | [R06 — buscas repetidas em uma junção](core_heuristics.md#r06) | 1.000 clientes e 100.000 pedidos | Sem índice em `orders.customer_id` | Adicionar um índice em `orders.customer_id` |
 
-Cada heurística usa um conjunto fixo de dados sintéticos gerados de forma determinística. A distribuição dos dados favorece a mudança proposta e evidencia o problema em estudo.
+Os cenários usam dados sintéticos gerados de forma determinística e variam as características relevantes para avaliar a recomendação sob diferentes condições.
 
 R05 usa `ORDER BY created_at DESC, id DESC` e `LIMIT 10` nas duas condições. R06 calcula um total por cliente com `JOIN LATERAL` e mantém habilitados os métodos de junção do PostgreSQL.
 
+### Cenários de dados
+
+O menu oferece 18 cenários predefinidos, três por heurística. O `DatasetService` define os parâmetros passados ao `setup.sql`. Dentro de cada heurística, o volume de dados, a consulta, seus parâmetros e a otimização são os mesmos nos três cenários. R01 a R05 usam um milhão de registros cada. R06 usa 1.000 clientes e 100.000 pedidos.
+
+| Heurística | Cenário 1 | Cenário 2 | Cenário 3 |
+|---|---|---|---|
+| R01 | Dependência completa entre país e moeda (10.000 correspondências) | Metade dos dados com dependência completa (5.050 correspondências) | Distribuição independente (100 correspondências) |
+| R02 | 100 pedidos do cliente 1 e 500.000 do cliente 2 | 10.000 clientes com 100 pedidos cada | 500.000 pedidos do cliente 1 e 250.000 do cliente 2 |
+| R03 | 20 pedidos pendentes entre os 20.000 do cliente (0,1%) | 2.000 pendentes (10%) | 18.000 pendentes (90%) |
+| R04 | E-mails únicos, com uma correspondência | 10.000 correspondências (1%) | 100.000 correspondências (10%) |
+| R05 | Datas distintas em ordem crescente | Mesmas datas em ordem permutada | 100 pedidos por data |
+| R06 | 10.000 pedidos dos clientes consultados (10%) | 1.000 pedidos dos clientes consultados (1%) | 50.000 pedidos dos clientes consultados (50%) |
+
+As variações avaliam a dependência entre colunas (R01), a seletividade e a assimetria das frequências (R02), a proporção de linhas descartadas pelo filtro residual (R03), a frequência do valor normalizado pesquisado (R04), a organização e a repetição das datas (R05) e a concentração de pedidos nos clientes consultados (R06). Em R04, os endereços compartilhados são sintéticos e permitem variar a seletividade do filtro `lower(email)`. Em R05, a permutação das datas é determinística.
+
 ## Protocolo de execução
 
-1. Registrar a hipótese, os parâmetros, os scripts e as configurações do banco.
+1. Registrar a hipótese, o cenário, os parâmetros, os scripts e as configurações do banco.
 2. Recriar o schema do experimento com os dados, índices e estatísticas da condição inicial.
 3. Executar a consulta uma vez para aquecimento e cinco vezes para medição.
 4. Aplicar a mudança e registrar os índices ou as estatísticas resultantes.
@@ -51,10 +66,10 @@ O cache permanece entre as condições. A preparação dos dados e a criação d
 
 ## Resultados
 
-Cada execução cria um diretório em `results/<experimento>-<data e hora em UTC>/` com seis arquivos.
+Cada cenário executado cria um diretório em `results/<experimento>-scenario-<número>-<data e hora em UTC>/` com seis arquivos.
 
-- `context.txt` registra a hipótese, os dados, os parâmetros, a versão do banco, as configurações e os índices ou estatísticas de cada condição.
-- `setup.sql`, `query.sql` e `optimization.sql` são cópias dos scripts utilizados.
+- `context.txt` registra a hipótese, o cenário, os parâmetros de geração e de consulta, a versão do banco, as configurações e os índices ou estatísticas de cada condição.
+- `setup.sql`, `query.sql` e `optimization.sql` são cópias dos scripts utilizados, com os parâmetros de geração já substituídos no `setup.sql`.
 - `before.txt` e `after.txt` contêm os planos completos antes e depois da mudança.
 
 Cada arquivo de planos contém seis execuções, identificadas como `WARMUP 1` e `MEASUREMENT 1` a `MEASUREMENT 5`. O programa exibe os planos no terminal e os salva em UTF-8. Repetir um experimento cria outro diretório e preserva os resultados anteriores.
@@ -65,7 +80,7 @@ A análise dos planos é manual. Compare as linhas estimadas e observadas, os fi
 
 Considere o número de `loops` ao avaliar trabalho repetido. Os tempos dos nós pais incluem o trabalho dos filhos. Somá-los pode contar o mesmo tempo mais de uma vez. Em R06, confira também se houve reaproveitamento por `Memoize` ou `Materialize`.
 
-Um resultado favorável vale para as condições estudadas. Repetir o experimento com os mesmos dados não demonstra que o benefício se estende a outras consultas ou distribuições. O benchmark não mede o custo de manutenção dos índices durante operações de escrita.
+Um resultado favorável vale para as condições estudadas. Compare o efeito da otimização em cada cenário para avaliar sua sensibilidade às distribuições de dados. Os cenários cobrem um conjunto limitado de distribuições sintéticas. Em R02, R03 e R04, as linhas que atendem ao filtro ficam contíguas na tabela, o que reduz os buffers lidos pelo índice. Com linhas dispersas, o ganho pode ser menor. O benchmark não mede o custo de manutenção dos índices durante operações de escrita.
 
 O programa registra os planos mesmo quando a mudança não melhora o desempenho. A avaliação do ganho e a comparação entre heurísticas ficam a cargo de quem analisa os resultados.
 
@@ -97,7 +112,7 @@ O Compose lê `.env` automaticamente. Alterar a senha nesse arquivo não atualiz
 
 ## Estrutura do projeto
 
-- `src/main/java/benchmark/` reúne o menu, a conexão JDBC e a gravação dos resultados.
+- `src/main/java/benchmark/` reúne o menu, o catálogo de cenários e a parametrização da geração de dados, a conexão JDBC e a gravação dos resultados.
 - `src/main/java/benchmark/experiments/` contém as classes de R01 a R06.
 - `src/main/resources/sql/` contém os scripts de preparação, consulta e otimização de cada experimento. Refaça o build após editá-los.
 - O [catálogo de heurísticas](core_heuristics.md) apresenta sinais, recomendações, limitações e referências.

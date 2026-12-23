@@ -10,14 +10,16 @@ CREATE TABLE benchmark_r05.orders (
     amount numeric(12, 2) NOT NULL
 ) WITH (autovacuum_enabled = false);
 
--- As datas de um milhão de pedidos seguem uma sequência crescente e determinística.
--- Nenhum índice inicial atende a ORDER BY created_at DESC, id DESC.
+-- O multiplicador 7919 é coprimo a um milhão e permuta as datas distintas.
+-- O divisor define a quantidade de pedidos por data.
 INSERT INTO benchmark_r05.orders (id, customer_id, created_at, amount)
 SELECT n,
        1 + (n % 10000)::integer,
-       timestamp '2024-01-01 00:00:00' + n * interval '1 second',
+       timestamp '2024-01-01 00:00:00'
+           + (1 + (((n::bigint - 1) * ${date_multiplier}) % 1000000) / ${rows_per_timestamp}) * interval '1 second',
        ((n % 100000) + 1)::numeric / 100
-FROM generate_series(1, 1000000) AS series(n);
+FROM generate_series(1, 1000000) AS series(n)
+ORDER BY n;
 
 -- A coleta de estatísticas é explícita porque o autovacuum está desativado.
 ANALYZE benchmark_r05.orders;

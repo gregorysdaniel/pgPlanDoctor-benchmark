@@ -10,13 +10,14 @@ CREATE TABLE benchmark_r01.customers (
     name text NOT NULL
 ) WITH (autovacuum_enabled = false);
 
--- Um milhão de clientes distribuídos igualmente entre 100 países.
--- Cada país usa uma única moeda, o que correlaciona country_id e currency_id.
--- A consulta com o par (1, 1) retorna 10.000 linhas.
+-- Cada bloco independente de 10.000 linhas contém todas as combinações de país e moeda.
+-- Nos blocos dependentes, o identificador da moeda coincide com o do país.
 INSERT INTO benchmark_r01.customers (id, country_id, currency_id, name)
 SELECT n,
        1 + ((n - 1) % 100)::integer,
-       1 + ((n - 1) % 100)::integer,
+       CASE WHEN (n - 1) / 10000 < ${dependent_percent}
+            THEN 1 + ((n - 1) % 100)::integer
+            ELSE 1 + (((n - 1) / 100) % 100)::integer END,
        'Customer ' || n
 FROM generate_series(1, 1000000) AS series(n);
 

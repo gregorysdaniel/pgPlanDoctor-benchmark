@@ -2,6 +2,7 @@ package benchmark.experiments;
 
 import benchmark.Config;
 import benchmark.Database;
+import benchmark.DatasetService;
 import benchmark.ExperimentUtils;
 import benchmark.Results;
 
@@ -17,17 +18,16 @@ public class R04Experiment {
         this.config = config;
     }
 
-    public void run() throws Exception {
-        final Results results = new Results(config.results(), "r04");
+    public void run(DatasetService.Scenario scenario) throws Exception {
+        final Results results = new Results(config.results(), "r04-scenario-" + scenario.number());
         System.out.println("Results for this run: " + results.directory());
 
         results.record("experiment", "R04 — function in a filter");
         results.record("hypothesis", "An index on lower(email) may support a filter using the same expression.");
-        results.record("dataset", "1,000,000 customers with unique emails");
         results.record("parameter", "lower(email) = " + EMAIL);
         results.record("protocol", ExperimentUtils.protocol());
 
-        final String setup = getResource("setup.sql");
+        final String setup = DatasetService.prepareSetup("r04", scenario, results);
         final String query = getResource("query.sql");
         final String optimization = getResource("optimization.sql");
         results.save("setup.sql", setup);
